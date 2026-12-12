@@ -1,30 +1,38 @@
 import * as T from 'three';
-// A single authored composition: slate, aged brass, cold teal atmosphere.
+
+function makeStoneTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  g.fillStyle='#222b34'; g.fillRect(0,0,256,256);
+  for(let y=0;y<256;y+=30){ for(let x=0;x<256;x+=42){ g.fillStyle=`rgba(${40+Math.random()*16|0},${48+Math.random()*16|0},${56+Math.random()*16|0},1)`; g.fillRect(x+(Math.random()*5|0),y+(Math.random()*5|0),38,26); g.fillStyle='rgba(8,10,12,.18)'; g.fillRect(x,y,40,28); } }
+  for(let i=0;i<4000;i++){ const a=50+Math.random()*30|0; g.fillStyle=`rgba(${a},${a+8},${a+18},${Math.random()*0.08})`; g.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2,1+Math.random()*2); }
+  const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.repeat.set(3,3); return t;
+}
+
 export function stage(scene){
- const fog=new T.Color(0x53676a);scene.background=fog;scene.fog=new T.FogExp2(fog,.021);
- const hemi=new T.HemisphereLight(0xbcd5de,0x434039,1.35),key=new T.DirectionalLight(0xffdfb2,2.1),glow=new T.PointLight(0xffb45e,0,22,1.5);key.position.set(-7,8,4);scene.add(hemi,key,glow);
- let seed=112;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
- const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');const im=ctx.createImageData(256,256);for(let y=0;y<256;y++)for(let x=0;x<256;x++){let v=121+12*Math.sin(x*.13+Math.sin(y*.07)*2)+9*Math.sin(y*.19+x*.08)+8*(rand()-.5);let i=(y*256+x)*4;im.data.set([v,v*.97,v*.90,255],i);}ctx.putImageData(im,0,0);const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const bump=tex.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
- const stone=new T.MeshStandardMaterial({color:0x9b9e96,map:tex,bumpMap:bump,bumpScale:.07,roughness:.86}),trim=new T.MeshStandardMaterial({color:0xaaa79a,map:tex,roughness:.7}),soil=new T.MeshStandardMaterial({color:0x344744,roughness:1}),bronze=new T.MeshStandardMaterial({color:0xa58a55,metalness:.55,roughness:.42}),dark=new T.MeshStandardMaterial({color:0x232d2e,roughness:.95});
- const mesh=(g,m,x,y,z)=>{const a=new T.Mesh(g,m);a.position.set(x,y,z);scene.add(a);return a;};
- const sky=mesh(new T.SphereGeometry(95,24,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;void main(){vec3 d=normalize(p);float h=smoothstep(-.1,.65,d.y);vec3 c=mix(vec3(.38,.47,.47),vec3(.035,.09,.13),h);float s=pow(max(0.,dot(d,normalize(vec3(-.5,.22,-1.)))),18.);c+=vec3(.20,.13,.06)*s;gl_FragColor=vec4(c,1.); #include <colorspace_fragment>\n}'.replace('; #include',';\n#include')}),0,0,0);sky.renderOrder=-10;
- const ground=new T.PlaneGeometry(140,140,32,32),p=ground.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,Math.min(1,Math.max(0,(Math.hypot(x,y)-9)/8))*(Math.sin(x*.16)*Math.cos(y*.2)*1.2));}ground.computeVertexNormals();mesh(ground,soil,0,-.36,0).rotation.x=-Math.PI/2;
- for(const [r,y,h] of [[5.7,-.22,.30],[5.45,-.02,.18],[5.15,.09,.09]])mesh(new T.CylinderGeometry(r,r+.16,h,48),stone,0,y,0);
- const o=new T.Object3D();function batch(g,m,n,fn){const b=new T.InstancedMesh(g,m,n);for(let i=0;i<n;i++){o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.set(1,1,1);fn(i,o);o.updateMatrix();b.setMatrixAt(i,o.matrix);}scene.add(b);return b;}
- batch(new T.BoxGeometry(.68,.09,1.24),trim,40,(i,o)=>{let a=i*Math.PI/20;o.position.set(Math.cos(a)*4.35,.15,Math.sin(a)*4.35);o.rotation.y=-a;});
- for(let r of [1.6,3.2,4.9])mesh(new T.RingGeometry(r,r+.025,80),bronze,0,.155,0).rotation.x=-Math.PI/2;
- batch(new T.BoxGeometry(.035,.02,.36),bronze,48,(i,o)=>{let a=i*Math.PI/24;o.position.set(Math.cos(a)*3.5,.16,Math.sin(a)*3.5);o.rotation.y=-a+Math.PI/2;});
- // Tower: masonry blocks with staggered courses, silhouette buttresses and recesses.
- const tx=2.8,tz=-13;mesh(new T.CylinderGeometry(2.05,2.5,.55,12),trim,tx,.15,tz);mesh(new T.CylinderGeometry(1.54,1.64,7.4,12),dark,tx,4,tz);
- const block=batch(new T.BoxGeometry(.80,.42,.35),stone,192,(i,o)=>{let row=Math.floor(i/12),a=(i%12+row%2*.5)*Math.PI/6;let r=1.58-row*.008;o.position.set(tx+Math.sin(a)*r,.62+row*.44,tz+Math.cos(a)*r);o.rotation.y=a;});
- for(let y of [.5,3.2,6.7,7.65])mesh(new T.CylinderGeometry(1.83,1.85,.15,12),trim,tx,y,tz);
- batch(new T.BoxGeometry(.57,.78,.63),stone,8,(i,o)=>{let a=i*Math.PI/4;o.position.set(tx+Math.sin(a)*1.55,8.1,tz+Math.cos(a)*1.55);o.rotation.y=a;});
- for(let x of [-1,1]){mesh(new T.BoxGeometry(.43,4.8,.55),stone,tx+x*1.35,2.4,tz+1.2);mesh(new T.CylinderGeometry(.32,.48,1.1,5),trim,tx+x*1.35,5.3,tz+1.2);}
- const aperture=new T.Shape();aperture.moveTo(-.43,0);aperture.lineTo(.43,0);aperture.lineTo(.43,1.4);aperture.quadraticCurveTo(.43,1.8,0,2.1);aperture.quadraticCurveTo(-.43,1.8,-.43,1.4);aperture.closePath();mesh(new T.ShapeGeometry(aperture),dark,tx,.38,tz+1.78);const windowMat=new T.MeshBasicMaterial({color:0xd8ae67});for(let y of [3.65,5.55]){mesh(new T.BoxGeometry(.18,.65,.06),windowMat,tx,y,tz+1.67);mesh(new T.BoxGeometry(.35,.08,.22),trim,tx,y-.38,tz+1.71);}
- // Sparse trees, distant monoliths, and small rocks; no per-frame transforms.
- const trees=Array.from({length:24},(_,i)=>{let a=i*2.399,r=17+rand()*25;return [Math.cos(a)*r,Math.sin(a)*r,.7+rand()*.7]});batch(new T.CylinderGeometry(.09,.22,2,6),dark,24,(i,o)=>{const [x,z,s]=trees[i];o.position.set(x,s,z);o.scale.setScalar(s);});batch(new T.ConeGeometry(1.25,3.2,6),new T.MeshStandardMaterial({color:0x273e3c,roughness:1}),48,(i,o)=>{const [x,z,s]=trees[i>>1];o.position.set(x,(2.25+i%2)*s,z);o.scale.setScalar(s*(i%2?.75:1));});batch(new T.DodecahedronGeometry(1,0),stone,32,(i,o)=>{let a=rand()*6.28,r=7+rand()*22;o.position.set(Math.cos(a)*r,.05,Math.sin(a)*r);o.scale.set(.4+rand(),.2+rand()*.5,.5+rand());o.rotation.set(rand(),a,rand());});
- mesh(new T.CircleGeometry(4.3,64),new T.MeshBasicMaterial({color:0x17252b,fog:false}),-15,15,-62);mesh(new T.RingGeometry(4.3,4.42,64),new T.MeshBasicMaterial({color:0xe4c58c,fog:false,side:T.DoubleSide}),-15,15,-62.1);
- // Baked contact-shadow decal avoids shadow-map passes.
- const sc=document.createElement('canvas');sc.width=sc.height=64;const sx=sc.getContext('2d'),g=sx.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(0,0,0,.65)');g.addColorStop(1,'rgba(0,0,0,0)');sx.fillStyle=g;sx.fillRect(0,0,64,64);const sm=new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:false});for(const [x,z,s] of [[tx,tz,7],[0,0,15]]){let m=mesh(new T.PlaneGeometry(s,s),sm,x,-.335,z);m.rotation.x=-Math.PI/2;}
- return {hemi,key,glow};
+  scene.background=new T.Color(0x070b10); scene.fog=new T.FogExp2(0x070b10,.042);
+  const hemi=new T.HemisphereLight(0x2a3f59,0x06080b,.26); scene.add(hemi);
+  const moon=new T.DirectionalLight(0x839fff,.28); moon.position.set(-4,6,4); scene.add(moon);
+  const ritual=new T.PointLight(0x5ea3ff,0,10,2); ritual.position.set(0,1.2,-1.8); scene.add(ritual);
+
+  const sky=new T.Mesh(new T.SphereGeometry(55,24,16), new T.ShaderMaterial({side:T.BackSide, uniforms:{top:{value:new T.Color(0x10172b)}, bottom:{value:new T.Color(0x06080b)}}, vertexShader:'varying vec3 v; void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);} ', fragmentShader:'varying vec3 v; uniform vec3 top; uniform vec3 bottom; void main(){ float h=clamp(v.y/45.0*0.5+0.5,0.,1.); vec3 c=mix(bottom,top,smoothstep(0.,1.,h)); gl_FragColor=vec4(c,1.); }'})); scene.add(sky);
+  const eclipse=new T.Group(); scene.add(eclipse); const sun=new T.Mesh(new T.SphereGeometry(.36,24,18),new T.MeshBasicMaterial({color:0x7db4ff,transparent:true,opacity:.5})); const occl=new T.Mesh(new T.SphereGeometry(.29,24,18),new T.MeshBasicMaterial({color:0x090c12})); sun.position.set(-4.8,4.2,-14); occl.position.set(-4.72,4.18,-13.9); eclipse.add(sun,occl);
+
+  const stoneTex=makeStoneTexture();
+  const stone=new T.MeshStandardMaterial({color:0x4e5865,map:stoneTex,roughness:.93,metalness:.04});
+  const brass=new T.MeshStandardMaterial({color:0x94774b,roughness:.42,metalness:.58});
+  const ground=new T.Mesh(new T.CircleGeometry(9.5,80), new T.MeshStandardMaterial({color:0x1b2028,roughness:1,metalness:0})); ground.rotation.x=-Math.PI/2; ground.position.y=-.03; scene.add(ground);
+  const altar=new T.Group(); scene.add(altar);
+  [[3.6,0],[2.9,.23],[2.1,.45]].forEach(([r,y])=>{ const m=new T.Mesh(new T.CylinderGeometry(r,r+.24,.22,56),stone); m.position.y=y; altar.add(m); });
+  const rune1=new T.Mesh(new T.TorusGeometry(1.52,.028,8,56),brass); rune1.rotation.x=Math.PI/2; rune1.position.y=.57; altar.add(rune1);
+  const rune2=new T.Mesh(new T.RingGeometry(.75,1.16,6,1),new T.MeshStandardMaterial({color:0x6d86a5,emissive:0x35538a,emissiveIntensity:.18,roughness:.6,metalness:.1,side:T.DoubleSide})); rune2.rotation.x=-Math.PI/2; rune2.position.y=.572; altar.add(rune2);
+  const tower=new T.Group(); tower.position.set(0,.62,-4.6); scene.add(tower);
+  const shaft=new T.Mesh(new T.CylinderGeometry(.88,.98,3.25,10), stone); tower.add(shaft);
+  const cap=new T.Mesh(new T.ConeGeometry(1.18,1.2,10), new T.MeshStandardMaterial({color:0x3a404a,roughness:.88})); cap.position.y=2.2; tower.add(cap);
+  const eye=new T.Mesh(new T.TorusGeometry(.34,.025,8,48), brass); eye.position.z=.93; eye.position.y=.42; eye.rotation.y=Math.PI/2; tower.add(eye);
+  const eyeGlow=new T.Mesh(new T.CircleGeometry(.24,24), new T.MeshBasicMaterial({color:0x73bfff,transparent:true,opacity:.26})); eyeGlow.position.set(0,.42,.95); tower.add(eyeGlow);
+
+  const fogCount=90, fogPos=new Float32Array(fogCount*3); for(let i=0;i<fogCount;i++){ const a=Math.random()*Math.PI*2,r=1.8+Math.random()*6.6; fogPos[i*3]=Math.cos(a)*r; fogPos[i*3+1]=.2+Math.random()*1.3; fogPos[i*3+2]=Math.sin(a)*r-1.5; } const fogGeo=new T.BufferGeometry(); fogGeo.setAttribute('position',new T.BufferAttribute(fogPos,3)); const fogPts=new T.Points(fogGeo,new T.PointsMaterial({size:.34,color:0x5c7bb7,transparent:true,opacity:.08,depthWrite:false})); scene.add(fogPts);
+
+  for(let i=0;i<18;i++){ const rock=new T.Mesh(new T.DodecahedronGeometry(.18+Math.random()*.15,0), new T.MeshStandardMaterial({color:0x404852,roughness:1})); const a=Math.random()*Math.PI*2,r=2.6+Math.random()*5.6; rock.position.set(Math.cos(a)*r,.05,Math.sin(a)*r-1.2); rock.rotation.set(Math.random(),Math.random(),Math.random()); scene.add(rock); }
+  return { ritual, moon, altar, tower, fogPts, update(dt,t){ rune1.rotation.z += dt*.08; fogPts.rotation.y += dt*.01; eyeGlow.material.opacity=.18+Math.sin(t*1.2)*.06; } };
 }

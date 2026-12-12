@@ -1,1 +1,60 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ABYSS V — Vesper</title><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script></head><body><div id="flash"></div><div id="hud"><div id="skills"></div><div id="state">等待啟動</div><progress id="power" max="1" value="0"></progress><div id="stats"></div></div><div id="preview" hidden><video id="video" muted playsinline></video><div id="guide"></div><div id="dot"></div></div><div id="tools"><label>音效 <input id="volume" type="range" min="0" max="100" value="28"></label><label>音樂 <input id="musicVolume" type="range" min="0" max="100" value="25"></label><button id="turn">轉向</button><button id="back">返回</button></div><div id="demoBar"></div><div id="menu"><div class="menu-copy"><div class="kicker">A B Y S S &nbsp; / &nbsp; V</div><div class="rule"></div><h1>VESPER</h1><div class="subtitle">暮光祭儀</div><p class="epigraph">The last light belongs to you.</p><nav><button id="start">進入祭壇 <span>Enter the sanctuary</span></button><button id="demo">觀景與術式展示 <span>Practice without camera</span></button><button id="bench">效能測試 <span>Benchmark · 15 seconds</span></button></nav><details><summary>操作指南 / Controls</summary><p>右手張開，放在胸前自然高度，完整入框約一秒。食指指向＝星矢；高舉拳＝雷印；放低拳＝結界；抬高張掌＝托起黑日，握拳引爆；中立高度張掌快速橫揮＝月刃。施法後回到中立高度。鏡頭僅在本機處理，首次需網路。</p></details><p id="error" role="status"></p><div class="edition">RITUAL EDITION &nbsp; · &nbsp; 05</div></div></div><script>window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT'||e.message){document.getElementById('error').textContent='載入失敗：'+(e.message||'請確認 CDN 網路連線');}},true);</script><script type="module">import('./main.js').catch(e=>document.getElementById('error').textContent='無法啟動：'+e.message+'（請確認網路與 WebGL 2）');</script></body></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ABYSS VII — LUCENT HAND</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="veil"></div>
+
+  <div id="hud">
+    <div id="status">等待開始</div>
+    <progress id="charge" max="1" value="0"></progress>
+    <div id="stats"></div>
+  </div>
+
+  <div id="preview" hidden>
+    <video id="video" playsinline muted></video>
+    <div id="frame"></div>
+    <div id="reticle"></div>
+  </div>
+
+  <div id="controls">
+    <label>FX <input id="volume" type="range" min="0" max="100" value="28"></label>
+    <label>BGM <input id="musicVolume" type="range" min="0" max="100" value="24"></label>
+    <button id="turnLeft">左轉</button>
+    <button id="turnRight">右轉</button>
+    <button id="back">返回</button>
+  </div>
+
+  <div id="skillbar"></div>
+  <div id="demoBar"></div>
+
+  <div id="menu">
+    <div class="panel">
+      <div class="eyebrow">ABYSS VII</div>
+      <div class="line"></div>
+      <h1>LUCENT HAND</h1>
+      <div class="subtitle">深淵秘手</div>
+      <p class="blurb">A better hand. Fewer spells. Clearer intent.</p>
+      <nav class="actions">
+        <button id="start">開始儀式 <span>Camera mode</span></button>
+        <button id="demo">展示模式 <span>No camera</span></button>
+        <button id="bench">流暢度測試 <span>Benchmark</span></button>
+      </nav>
+      <details>
+        <summary>操作說明</summary>
+        <p>以右手進行操作。劍指起筆可畫圓、畫三角、畫閃電；張開手掌上抬可喚出深淵星核；張掌快速橫揮可放出月刃。畫面下方常駐顯示五招提示。</p>
+      </details>
+      <p id="error"></p>
+    </div>
+  </div>
+  <script type="module">
+    import('./main.js').catch(e=>document.getElementById('error').textContent='啟動失敗：'+e.message);
+  </script>
+</body>
+</html>

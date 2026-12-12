@@ -1,7 +1,113 @@
-// Original ambient score and layered spell synthesis. No external audio assets.
-export function audioEngine(){let ctx,master,music,fx,wet,loop,volume=.28,mv=.25;const active=new Set();
-function init(){if(ctx)return;ctx=new AudioContext();master=ctx.createGain();master.gain.value=.65;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=5;comp.attack.value=.008;comp.release.value=.25;master.connect(comp).connect(ctx.destination);music=ctx.createGain();music.gain.value=mv*.6;music.connect(master);fx=ctx.createGain();fx.gain.value=volume*.65;fx.connect(master);const ir=ctx.createBuffer(2,ctx.sampleRate*2,ctx.sampleRate);let seed=77;for(let ch=0;ch<2;ch++){const a=ir.getChannelData(ch);let low=0;for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;low=.78*low+.22*(seed/2147483648);a[i]=low*Math.pow(1-i/a.length,3)*.5;}}const reverb=ctx.createConvolver();reverb.buffer=ir;wet=ctx.createGain();wet.gain.value=.25;fx.connect(reverb);music.connect(reverb);reverb.connect(wet).connect(master);}
-function voice(bus,t,f,d,a,{end=f,type='sine',attack=.06,pan=0}={}){if(active.size>24)return;const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner();p.pan.value=pan;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d*.85);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+Math.min(attack,d*.4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(p).connect(bus);active.add(o);o.start(t);o.stop(t+d+.02);o.onended=()=>{active.delete(o);o.disconnect();g.disconnect();p.disconnect();};}
-const hz=n=>440*2**((n-69)/12);let next=0,bar=0;const chords=[[50,57,60,64],[46,53,57,60],[53,60,64,67],[48,55,59,62]];function schedule(){if(ctx.state!=='running')return;if(next<ctx.currentTime-.5)next=ctx.currentTime+.08;while(next<ctx.currentTime+.35){const c=chords[bar%4];for(let i=0;i<c.length;i++)voice(music,next,hz(c[i]),4.9,.075,{attack:1.1,pan:(i-1.5)*.25});voice(music,next+.5,hz(c[0]-12),4.4,.11,{attack:1.2});for(let i=0;i<4;i++)voice(music,next+i*1.1+.25,hz(c[[2,3,1,3][i]]+12),1.7,.045,{attack:.07,pan:i%2?.28:-.28});next+=4.8;bar++;}}
-return {async unlock(){try{init();await ctx.resume();if(!loop){next=ctx.currentTime+.08;loop=setInterval(schedule,150);schedule();}}catch(e){console.warn('Audio unavailable',e);}},stop(){clearInterval(loop);loop=null;if(ctx){for(const o of active){try{o.stop();}catch{}}ctx.suspend().catch(()=>{});}},setVolume(v){volume=v;if(fx)fx.gain.setTargetAtTime(v*.65,ctx.currentTime,.08);},setMusic(v){mv=v;if(music)music.gain.setTargetAtTime(v*.6,ctx.currentTime,.1);},sound(id,power=.6){if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime+.015;const note={point:440,fistUp:220,fistLow:165,sun:110,flick:330}[id]||220;voice(fx,t,note,.42,.14,{end:note*.72,attack:.025});voice(fx,t+.04,note*1.5,.65,.07,{attack:.055,pan:.25});voice(fx,t+.075,note*2,.85,.035,{attack:.06,pan:-.25});if(id==='sun'||id==='fistUp')voice(fx,t+.08,85,.85,.17*power,{end:43,attack:.06});}};
+// Layered ambient score + improved spell design. Pure Web Audio, no external assets.
+export function audioEngine(){
+  let ctx, master, music, fx, wet, comp, loop = null;
+  let volume = 0.28, musicVolume = 0.24;
+  const active = new Set();
+  function init(){
+    if(ctx) return;
+    ctx = new AudioContext();
+    master = ctx.createGain(); master.gain.value = 0.72;
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = 0.01; comp.release.value = 0.18;
+    master.connect(comp).connect(ctx.destination);
+
+    music = ctx.createGain(); music.gain.value = musicVolume * 0.55; music.connect(master);
+    fx = ctx.createGain(); fx.gain.value = volume * 0.78; fx.connect(master);
+
+    const ir = ctx.createBuffer(2, ctx.sampleRate * 2.1, ctx.sampleRate);
+    for(let ch=0; ch<2; ch++){
+      const data = ir.getChannelData(ch); let last = 0, seed = 17 + ch * 999;
+      for(let i=0;i<data.length;i++){
+        seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+        const n = (seed >>> 0) / 4294967295 * 2 - 1;
+        last = last * 0.985 + n * 0.15;
+        data[i] = last * Math.pow(1 - i / data.length, 2.5) * 0.5;
+      }
+    }
+    const convolver = ctx.createConvolver(); convolver.buffer = ir;
+    wet = ctx.createGain(); wet.gain.value = 0.22;
+    music.connect(convolver); fx.connect(convolver); convolver.connect(wet).connect(master);
+  }
+  function osc(bus, t, f, d, g, opt={}){
+    if(active.size > 36) return;
+    const o = ctx.createOscillator(), a = ctx.createGain(), p = ctx.createStereoPanner();
+    o.type = opt.type || 'sine';
+    p.pan.value = opt.pan || 0;
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(g, t + Math.min(0.08, d * 0.3));
+    a.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(28, opt.end || f * 0.7), t + d * 0.9);
+    o.connect(a).connect(p).connect(bus); active.add(o);
+    o.start(t); o.stop(t + d + 0.03);
+    o.onended = () => { active.delete(o); o.disconnect(); a.disconnect(); p.disconnect(); };
+  }
+  function noise(bus, t, d, gain, pan=0, hp=500, lp=6000){
+    const src = ctx.createBufferSource();
+    const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * d)), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let seed = 12345;
+    for(let i=0;i<data.length;i++){
+      seed = (Math.imul(seed,1103515245)+12345)|0;
+      data[i] = (((seed>>>0)/4294967295)*2-1) * (1 - i/data.length);
+    }
+    src.buffer = buffer;
+    const h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp;
+    const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lp;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    const p = ctx.createStereoPanner(); p.pan.value = pan;
+    src.connect(h).connect(l).connect(g).connect(p).connect(bus);
+    src.start(t); src.stop(t + d + 0.02);
+  }
+  const hz=n=>440*2**((n-69)/12);
+  const chords=[[50,57,60,64],[45,52,57,60],[48,55,59,62],[43,50,55,59]];
+  let next=0, bar=0;
+  function scheduleMusic(){
+    if(!ctx || ctx.state !== 'running') return;
+    if(next < ctx.currentTime - 0.2) next = ctx.currentTime + 0.1;
+    while(next < ctx.currentTime + 0.45){
+      const c = chords[bar % chords.length];
+      osc(music, next, hz(c[0]-12), 5.0, 0.06, {attack:1.1});
+      for(let i=0;i<c.length;i++) osc(music, next, hz(c[i]), 4.7, 0.038, {pan:(i-1.5)*0.2});
+      osc(music, next+1.4, hz(c[2]+12), 1.6, 0.022, {pan:0.24});
+      osc(music, next+2.65, hz(c[1]+7), 1.2, 0.015, {pan:-0.2});
+      next += 4.8; bar++;
+    }
+  }
+  function sound(id,power=0.7){
+    if(!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.012;
+    const p = Math.min(1.2, Math.max(0.2, power));
+    const defs = {
+      circle:[170, 255, 320],
+      triangle:[210, 280, 420],
+      lightning:[120, 360, 540],
+      star:[240, 320, 480],
+      moon:[260, 400, 620],
+      sun:[145, 220, 295],
+      confirm:[390, 520, 650]
+    };
+    const [f1,f2,f3] = defs[id] || defs.confirm;
+    osc(fx,t,f1,0.42,0.09*p,{end:f1*0.84,type:'triangle'});
+    osc(fx,t+0.03,f2,0.55,0.055*p,{end:f2*0.72,pan:0.16,type:'sine'});
+    osc(fx,t+0.05,f3,0.38,0.03*p,{end:f3*0.92,pan:-0.14,type:'sine'});
+    if(id==='sun'){
+      osc(fx,t+0.05,78,0.8,0.12*p,{end:42,type:'sine'});
+      noise(fx,t+0.02,0.38,0.02*p,0,900,4200);
+    } else if(id==='lightning') {
+      noise(fx,t,0.22,0.04*p,0.1,1800,9000);
+      osc(fx,t+0.02,96,0.34,0.03*p,{end:54,type:'triangle'});
+    } else if(id==='moon'){
+      noise(fx,t,0.16,0.015*p,-0.2,1200,7000);
+    } else if(id==='confirm') {
+      osc(fx,t,520,0.18,0.035,{end:620});
+    }
+  }
+  return {
+    async unlock(){ try{ init(); await ctx.resume(); if(!loop){ next = ctx.currentTime + 0.12; loop = setInterval(scheduleMusic, 160); scheduleMusic(); } } catch(e){ console.warn('audio', e);} },
+    stop(){ clearInterval(loop); loop = null; if(ctx){ for(const o of active){ try{o.stop();}catch{} } ctx.suspend().catch(()=>{}); } },
+    setVolume(v){ volume=v; if(fx&&ctx) fx.gain.setTargetAtTime(v*0.78, ctx.currentTime, 0.08); },
+    setMusic(v){ musicVolume=v; if(music&&ctx) music.gain.setTargetAtTime(v*0.55, ctx.currentTime, 0.08); },
+    sound
+  };
 }
